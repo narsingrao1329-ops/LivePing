@@ -25,7 +25,7 @@ LivePing is designed to provide instant network visibility without unnecessary U
 
 ## Preview
 
-*A preview GIF demonstrating LivePing in action will be added here.*
+![LivePing Demo](Assets/Animation.gif)
 
 ---
 
