@@ -1,6 +1,6 @@
 const DEFAULTS = {
   endpointKey: "google",
-  refreshMs: 1000,
+  refreshMs: 2000,
   colorsEnabled: true,
   enabled: true
 };
@@ -12,11 +12,11 @@ const ENDPOINTS = {
   },
   cloudflare: {
     label: "Cloudflare",
-    url: "https://1.1.1.1/cdn-cgi/trace"
+    url: "https://developers.cloudflare.com/"
   },
   github: {
     label: "GitHub",
-    url: "https://github.com/favicon.ico"
+    url: "https://github.com"
   }
 };
 
