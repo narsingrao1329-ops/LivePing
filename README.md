@@ -8,18 +8,26 @@ LivePing is designed to provide instant network visibility without unnecessary U
 
 ## Features
 
+- 🌐 Current Website mode
 - Live latency displayed directly in the toolbar
-- Color-coded latency indicator
-- Lightweight settings popup
-- Configurable endpoint
+- Preset endpoint mode
   - Google
   - Cloudflare
   - GitHub
-- Configurable refresh interval (500ms – 10s)
-- Automatic light and dark mode support
+- Configurable refresh interval (500ms–10s)
+- Color-coded latency indicator
+- Lightweight popup
+- Automatic light/dark mode support
 - No telemetry
-- No advertisements
-- Lightweight and open source
+- Open source
+
+## New in 0.3.0
+
+- Added Current Website mode
+- Automatically tracks the active browser tab
+- Automatic target switching
+- Improved asynchronous ping loop
+- Better handling of unsupported pages
 
 ---
 

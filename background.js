@@ -1,4 +1,5 @@
 const DEFAULTS = {
+  endpointMode: "preset",
   endpointKey: "google",
   refreshMs: 2000,
   colorsEnabled: true,
@@ -22,8 +23,49 @@ const ENDPOINTS = {
 
 let settings = { ...DEFAULTS };
 let timerId = null;
+let loopVersion = 0;
 let history = [];
 let fetchController = null;
+let currentTarget = null;
+let currentTabIsActive = true;
+
+function extractTarget(url) {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.protocol.startsWith("http")) return null;
+    return {
+      label: parsed.hostname,
+      url: parsed.origin
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function updateCurrentTarget() {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const tab = tabs[0];
+  
+  if (!tab) {
+    currentTabIsActive = false;
+    if (settings.endpointMode === "current") {
+      chrome.action.setTitle({ title: "LivePing\nStatus: No active window" });
+    }
+    return;
+  }
+  
+  currentTabIsActive = true;
+  const prevUrl = currentTarget?.url;
+  currentTarget = extractTarget(tab.url);
+
+  if (prevUrl !== currentTarget?.url) {
+    history = [];
+    chrome.runtime.sendMessage({ type: "LIVEPING_TARGET_CHANGED" }).catch(() => {});
+    if (settings.endpointMode === "current") {
+      startLoop();
+    }
+  }
+}
 
 function getPingColor(ping) {
   if (ping <= 20) return "#00e676";
@@ -87,13 +129,33 @@ async function measurePing(url) {
 }
 
 async function update() {
-  const endpoint = ENDPOINTS[settings.endpointKey] ?? ENDPOINTS.google;
+  let endpoint = null;
+  if (settings.endpointMode === "current") {
+    endpoint = currentTarget;
+  } else {
+    endpoint = ENDPOINTS[settings.endpointKey] ?? ENDPOINTS.google;
+  }
 
   if (!settings.enabled) {
     chrome.action.setTitle({
-      title: `LivePing\nStatus: disabled\nEndpoint: ${endpoint.label}`
+      title: `LivePing\nStatus: disabled\nEndpoint: ${endpoint?.label || "None"}`
     });
     drawIcon("OFF", "#7c7c7c");
+    return;
+  }
+
+  if (settings.endpointMode === "current" && !currentTabIsActive) {
+    chrome.action.setTitle({
+      title: `LivePing\nStatus: No active window`
+    });
+    return;
+  }
+
+  if (settings.endpointMode === "current" && !endpoint) {
+    chrome.action.setTitle({
+      title: `LivePing\nStatus: Unsupported page`
+    });
+    drawIcon("---", "#9e9e9e");
     return;
   }
 
@@ -124,7 +186,7 @@ async function update() {
 
 function stopLoop() {
   if (timerId) {
-    clearInterval(timerId);
+    clearTimeout(timerId);
     timerId = null;
   }
 
@@ -134,19 +196,36 @@ function stopLoop() {
   }
 }
 
+async function loop(version) {
+  if (version !== loopVersion) return;
+  if (!settings.enabled) return;
+
+  await update();
+
+  if (version === loopVersion) {
+    timerId = setTimeout(() => loop(version), settings.refreshMs);
+  }
+}
+
 function startLoop() {
   stopLoop();
+  loopVersion++;
 
   if (!settings.enabled) {
+    let label = "None";
+    if (settings.endpointMode === "current") {
+      label = currentTarget?.label || "None";
+    } else {
+      label = (ENDPOINTS[settings.endpointKey] ?? ENDPOINTS.google).label;
+    }
     chrome.action.setTitle({
-      title: `LivePing\nStatus: disabled\nEndpoint: ${(ENDPOINTS[settings.endpointKey] ?? ENDPOINTS.google).label}`
+      title: `LivePing\nStatus: disabled\nEndpoint: ${label}`
     });
     drawIcon("OFF", "#7c7c7c");
     return;
   }
 
-  update();
-  timerId = setInterval(update, settings.refreshMs);
+  loop(loopVersion);
 }
 
 async function loadSettings() {
@@ -163,9 +242,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "LIVEPING_GET_CURRENT_TARGET") {
+    sendResponse(currentTarget || { label: "No website selected" });
+    return true;
+  }
 });
 
 loadSettings().then(() => {
+  updateCurrentTarget();
   startLoop();
 });
 
@@ -183,6 +267,7 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
   if (areaName !== "local") return;
 
   if (
+    changes.endpointMode ||
     changes.endpointKey ||
     changes.refreshMs ||
     changes.colorsEnabled ||
@@ -190,6 +275,13 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
   ) {
     const stored = await chrome.storage.local.get(DEFAULTS);
     settings = { ...DEFAULTS, ...stored };
+    updateCurrentTarget();
     startLoop();
   }
 });
+
+chrome.tabs.onActivated.addListener(updateCurrentTarget);
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) updateCurrentTarget();
+});
+chrome.windows.onFocusChanged.addListener(updateCurrentTarget);

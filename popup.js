@@ -1,4 +1,5 @@
 const DEFAULTS = {
+  endpointMode: "preset",
   endpointKey: "google",
   refreshMs: 1000,
   colorsEnabled: true,
@@ -38,7 +39,11 @@ const storage = {
   }
 };
 
+const modeEl = document.getElementById("endpointMode");
 const endpointEl = document.getElementById("endpointKey");
+const endpointContainer = document.getElementById("endpointKeyContainer");
+const currentSiteContainer = document.getElementById("currentSiteContainer");
+const currentSiteDisplay = document.getElementById("currentSiteDisplay");
 const refreshEl = document.getElementById("refreshMs");
 const colorsEl = document.getElementById("colorsEnabled");
 const statusEl = document.getElementById("status");
@@ -50,10 +55,12 @@ let isEnabled = true;
 
 async function saveSettings() {
   await storage.set({
+    endpointMode: modeEl.value,
     endpointKey: endpointEl.value,
     refreshMs: Number(refreshEl.value),
     colorsEnabled: colorsEl.checked
   });
+  updateVisibility();
 }
 
 async function savePowerState() {
@@ -80,12 +87,35 @@ async function flashSaved() {
 async function load() {
   const stored = await storage.get(DEFAULTS);
 
+  modeEl.value = stored.endpointMode;
   endpointEl.value = stored.endpointKey;
   refreshEl.value = String(stored.refreshMs);
   colorsEl.checked = stored.colorsEnabled;
   isEnabled = stored.enabled;
 
   updatePowerUI();
+  updateVisibility();
+}
+
+function updateVisibility() {
+  if (modeEl.value === "current") {
+    endpointContainer.style.display = "none";
+    currentSiteContainer.style.display = "grid";
+    refreshCurrentSiteDisplay();
+  } else {
+    endpointContainer.style.display = "grid";
+    currentSiteContainer.style.display = "none";
+  }
+}
+
+async function refreshCurrentSiteDisplay() {
+  if (!isExtensionContext || !chrome.runtime?.sendMessage) return;
+  const res = await chrome.runtime.sendMessage({ type: "LIVEPING_GET_CURRENT_TARGET" });
+  if (res && res.label) {
+    currentSiteDisplay.textContent = res.label;
+  } else {
+    currentSiteDisplay.textContent = "No website selected";
+  }
 }
 
 function updatePowerUI() {
@@ -106,6 +136,11 @@ function updatePowerUI() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   await load();
+
+  modeEl.addEventListener("change", async () => {
+    await saveSettings();
+    await flashSaved();
+  });
 
   endpointEl.addEventListener("change", async () => {
     await saveSettings();
@@ -135,4 +170,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       statusEl.classList.remove("show");
     }, 800);
   });
+  
+  if (isExtensionContext && chrome.runtime?.onMessage) {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg.type === "LIVEPING_TARGET_CHANGED" && modeEl.value === "current") {
+        refreshCurrentSiteDisplay();
+      }
+    });
+  }
 });

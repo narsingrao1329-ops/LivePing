@@ -25,12 +25,25 @@
       </div>
 
       <label>
+        <span>Source mode</span>
+        <select id="endpointMode">
+          <option value="preset">Preset Endpoint</option>
+          <option value="current">Current Website</option>
+        </select>
+      </label>
+
+      <label id="endpointKeyContainer">
         <span>Endpoint</span>
         <select id="endpointKey">
           <option value="google">Google</option>
           <option value="cloudflare">Cloudflare</option>
           <option value="github">GitHub</option>
         </select>
+      </label>
+
+      <label id="currentSiteContainer" style="display: none;">
+        <span>Current site</span>
+        <div id="currentSiteDisplay" style="padding: 10px 12px; background: var(--control-bg); border: 1px solid var(--border); border-radius: 10px; font-size: 13px; color: var(--control-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text;">No website selected</div>
       </label>
 
       <label>
